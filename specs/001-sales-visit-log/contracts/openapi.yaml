@@ -1,0 +1,95 @@
+openapi: 3.0.3
+info:
+  title: Sales Visit Log API
+  version: 1.0.0
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /visits:
+    get:
+      summary: List the signed-in rep's own visits
+      parameters:
+        - { name: weekStart, in: query, schema: { type: string, format: date }, description: Monday of the week; optional }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Visit' } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create a visit (rep)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VisitInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Visit' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /visits/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Edit own visit
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VisitInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Visit' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete own visit
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /team/visits:
+    get:
+      summary: List team visits (manager only)
+      parameters:
+        - { name: weekStart, in: query, schema: { type: string, format: date }, description: Monday of the week; defaults to current week }
+        - { name: repId, in: query, schema: { type: string, format: uuid }, description: Must be a rep on the caller's team }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TeamVisit' } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: authjs.session-token }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Outcome: { type: string, enum: [interested, not_interested, follow_up] }
+    VisitInput:
+      type: object
+      required: [customerName, visitDate, outcome]
+      properties:
+        customerName: { type: string, minLength: 1, maxLength: 200 }
+        visitDate: { type: string, format: date }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        notes: { type: string, maxLength: 2000, nullable: true }
+    Visit:
+      allOf:
+        - $ref: '#/components/schemas/VisitInput'
+        - type: object
+          required: [id, repId, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            repId: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    TeamVisit:
+      allOf:
+        - $ref: '#/components/schemas/Visit'
+        - type: object
+          properties:
+            repName: { type: string }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details: { type: array, items: { type: string } }
